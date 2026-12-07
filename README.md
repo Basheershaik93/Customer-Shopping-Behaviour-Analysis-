@@ -46,3 +46,31 @@ As a first step, I profiled the raw dataset with `ydata-profiling` to understand
 3. Drop one of `Discount Applied` / `Promo Code Used`.
 4. Create age groups (e.g., 18–25, 26–35, 36–50, 51–70) for segmentation.
 5. Explore revenue by category and season, subscriber vs non-subscriber spend, and the effect of discounts on purchase amount.
+
+## 🧹 Step 2: Data Cleaning & Feature Engineering
+| Step | Action | Reason |
+|---|---|---|
+| Missing values | Filled 37 missing `review_rating` values with the **median of each product category** | Keeps category-level rating patterns and is robust to outliers |
+| Duplicates | Checked with `df.duplicated()` | None found |
+| Column names | Converted to lowercase snake_case; renamed `purchase_amount_(usd)` to `purchase_amount` | Consistent, SQL-friendly names |
+| Age segmentation | Created `age_group` with quartile-based bins (`pd.qcut`) | Enables demographic comparison |
+| Purchase frequency | Created `purchase_frequency_days` (Weekly=7, Fortnightly/Bi-Weekly=14, Monthly=30, Quarterly/Every 3 Months=90, Annually=365) | Converts text labels into a numeric field and merges duplicate labels |
+| Redundant column | Verified `discount_applied == promo_code_used` for all rows, then dropped `promo_code_used` | Removes duplicate information |
+| Database load | Loaded the cleaned data into PostgreSQL table `customer` | Ready for SQL analysis |
+
+**Result:** 3,900 rows × 19 columns, no missing values, no duplicates.
+
+## 📁 Repository Structure
+
+├── Data_Profiling.ipynb # Profiling report generation
+├── Data_cleaning.ipynb # Cleaning & feature engineering
+├── customer_shopping_behavior.csv
+├── customer_shopping_behavior.html # Full profiling report
+└── README.md
+
+
+## 🚀 Next Steps
+- [ ] SQL analysis of revenue, customer segments and discount impact
+- [ ] Hypothesis testing on key business questions
+- [ ] Visualization and final insights
+
