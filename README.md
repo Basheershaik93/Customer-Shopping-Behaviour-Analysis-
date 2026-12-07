@@ -68,6 +68,125 @@ As a first step, I profiled the raw dataset with `ydata-profiling` to understand
 ├── customer_shopping_behavior.html # Full profiling report
 └── README.md
 
+## 📊 Step 3: SQL Analysis
+Eight business questions were answered in PostgreSQL. Total revenue in the dataset is **$233,081**, with an average purchase of **$59.76**.
+
+### 1. Revenue share by category and season
+*Techniques: GROUP BY, window function for percentage of total.*
+- **Clothing leads in every season** and contributes about 45% of total revenue, followed by Accessories (32%), Footwear (15%) and Outerwear (8%).
+- Clothing's share is highest in Spring (47.2%) and lowest in Summer (41.4%). Accessories peak in Summer (34.1%).
+- Outerwear stays at about 8% in every season, including Winter, which is unusual for real retail data and suggests the dataset is synthetic.
+
+### 2. Top 3 items per category by revenue
+*Techniques: CTE, aggregation, `ROW_NUMBER() OVER (PARTITION BY ...)`.*
+
+| Category | #1 | #2 | #3 |
+|---|---|---|---|
+| Clothing | Blouse ($10,410) | Shirt ($10,332) | Dress ($10,320) |
+| Accessories | Jewelry ($10,010) | Sunglasses ($9,649) | Belt ($9,635) |
+| Footwear | Shoes ($9,240) | Sandals ($9,200) | Boots ($9,018) |
+| Outerwear | Coat ($9,275) | Jacket ($9,249) | n/a (only 2 items) |
+
+- Gaps between the top items are very small, so they are close contenders, not clear winners.
+- An item's rank depends mostly on how often it is bought, since average spend per item is about $60 everywhere.
+
+### 3. Subscribers vs non-subscribers
+*Techniques: GROUP BY, aggregate functions.*
+
+| Group | Customers | Avg purchase | Avg rating | Avg previous purchases |
+|---|---|---|---|---|
+| Non-subscribers | 2,847 | $59.87 | 3.75 | 25.08 |
+| Subscribers | 1,053 | $59.49 | 3.75 | 26.08 |
+
+- Only **27%** of customers are subscribed.
+- Subscribers do **not** spend more and do not rate higher. They have about one more previous purchase on average.
+
+### 4. Impact of discounts
+*Techniques: conditional aggregation (`CASE WHEN`) inside `SUM` and `AVG`.*
+
+| Category | Orders | % with discount | Avg (discounted) | Avg (full price) |
+|---|---|---|---|---|
+| Outerwear | 324 | 44.44% | $55.32 | $58.66 |
+| Accessories | 1,240 | 43.79% | $58.49 | $60.89 |
+| Footwear | 599 | 43.24% | $61.80 | $59.08 |
+| Clothing | 1,737 | 42.08% | $59.75 | $60.22 |
+
+- About 43% of all orders used a discount, and no category relies on discounts much more than the others (42% to 44%).
+- Discounted orders are slightly **lower** on average in three of four categories (Footwear is the exception). Overall, the gap is under $1 (about $59.3 vs $60.1).
+- Discounts do not appear to increase spend per order. The data cannot show whether they bring in extra orders, since each row is a single purchase.
+
+### 5. High revenue but below-average rating
+*Techniques: CTEs, benchmark comparison with CROSS JOIN.*
+
+| Item | Category | Orders | Revenue | Avg rating |
+|---|---|---|---|---|
+| Blouse | Clothing | 171 | $10,410 | 3.68 |
+| Shirt | Clothing | 169 | $10,332 | 3.62 |
+| Pants | Clothing | 171 | $10,090 | 3.72 |
+| Scarf | Accessories | 157 | $9,561 | 3.71 |
+| Shorts | Clothing | 157 | $9,433 | 3.71 |
+
+- Benchmarks: average item revenue is $9,323 and average item rating is 3.75.
+- The rating gaps are tiny (3.62 to 3.72 vs 3.75), so no item is a serious problem. Blouse and Shirt are the top revenue items with the lowest ratings and are worth monitoring.
+
+### 6. Customer value segments (low / medium / high spenders)
+*Techniques: `NTILE`, CTE, conditional percentages.*
+
+| Segment | Customers | Spend range | Avg age | % subscribed | % discounted |
+|---|---|---|---|---|---|
+| Low | 1,300 | $20 to $45 | 44.3 | 27.2% | 43.5% |
+| Medium | 1,300 | $46 to $73 | 43.7 | 26.9% | 43.3% |
+| High | 1,300 | $73 to $100 | 44.2 | 26.9% | 42.2% |
+
+- The three segments look almost identical in age, subscription and discount use. Spending level is not explained by these traits.
+
+### 7. Pareto analysis
+*Techniques: `NTILE`, CTE, share of total.*
+- The top 20% of customers (780) contribute **30.99%** of revenue ($72,242 of $233,081).
+- This is far from the typical 80/20 pattern. Revenue is spread broadly, and the business does not depend on a small group of big spenders.
+
+### 8. Spend by age group and gender
+*Techniques: two-level GROUP BY, comparison with the overall average.*
+
+| Age group | Gender | Customers | Avg spend | Diff. from overall |
+|---|---|---|---|---|
+| Teenage | Female | 325 | $61.98 | +2.21 |
+| Teenage | Male | 703 | $59.75 | -0.02 |
+| Adult | Female | 300 | $59.20 | -0.57 |
+| Adult | Male | 642 | $59.53 | -0.23 |
+| Middle-aged | Female | 333 | $59.48 | -0.29 |
+| Middle-aged | Male | 653 | $60.32 | +0.56 |
+| Senior | Female | 290 | $60.29 | +0.53 |
+| Senior | Male | 654 | $58.53 | -1.23 |
+
+- Most groups are within $1 of the overall average. The largest gaps (Teenage females +$2.21, Senior males -$1.23) are small relative to the typical variation in spend.
+
+---
+
+## 💡 Key Takeaways So Far
+1. **Clothing and Accessories drive about 77% of revenue**, and Clothing leads in every season.
+2. **Customer attributes explain very little.** Subscription, discount use, age and gender show only small differences in spend and satisfaction.
+3. **Discounts are not increasing order value.** They are applied evenly (~43%) and discounted orders are slightly lower on average.
+4. **Revenue is broadly distributed.** There is no small group of customers carrying the business.
+5. **Item performance depends on how often an item is bought,** not on its price, because average spend per item is about $60 everywhere.
+
+## 🧪 Step 4: Hypothesis Testing (in progress)
+The small differences found in SQL will be tested to see which, if any, are statistically significant (α = 0.05).
+
+| # | Question | Test |
+|---|---|---|
+| 1 | Do subscribers spend more per purchase than non-subscribers? | Independent t-test / Mann-Whitney U |
+| 2 | Does a discount change the purchase amount? | Independent t-test / Mann-Whitney U |
+| 3 | Does average spend differ across categories? | One-way ANOVA / Kruskal-Wallis |
+| 4 | Is gender associated with subscription status? | Chi-square test of independence |
+| 5 | Is gender associated with discount usage? | Chi-square test of independence |
+| 6 | Is age correlated with purchase amount? | Pearson / Spearman correlation |
+
+## ⚠️ Notes & Limitations
+- Several variables are close to uniformly distributed (purchase amount, age, ratings, category shares across seasons), so the dataset is likely **synthetic**. Findings demonstrate the analytical method and should not be treated as real-world business conclusions.
+- Each row is one purchase, so questions about customer lifetime value or repeat behavior cannot be answered directly.
+- Database credentials are not stored in this repo (use environment variables).
+
 
 ## 🚀 Next Steps
 - [ ] SQL analysis of revenue, customer segments and discount impact
