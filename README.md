@@ -189,7 +189,72 @@ The small differences found in SQL will be tested to see which, if any, are stat
 
 
 ## 🚀 Next Steps
-- [ ] SQL analysis of revenue, customer segments and discount impact
 - [ ] Hypothesis testing on key business questions
 - [ ] Visualization and final insights
 
+## 🧪 Step 4: Hypothesis Testing
+
+SQL showed only small differences between groups. To find out which differences are real and which are chance, six hypothesis tests were run in Python (`scipy`) on the 3,900 customers, with a significance level of **α = 0.05**. Because six tests were run, a stricter **Bonferroni cutoff (0.05 / 6 ≈ 0.0083)** was also checked.
+
+For each comparison of two groups, a Welch t-test was the main test and Mann-Whitney U was used as a cross-check that doesn't assume a normal shape. Both gave the same conclusion every time.
+
+### Results Summary
+
+| # | Question | Test | p-value | Effect size | Result |
+|---|---|---|---|---|---|
+| 1 | Do subscribers spend differently from non-subscribers? | Welch t-test | 0.660 | Cohen's d = -0.016 | ❌ Not significant |
+| 2 | Does a discount change the purchase amount? | Welch t-test | 0.266 | Cohen's d = -0.036 | ❌ Not significant |
+| 3 | Does spend differ across the 4 categories? | One-way ANOVA | 0.225 | Eta² = 0.001 | ❌ Not significant |
+| 4 | Is gender linked to subscription status? | Chi-square | < 0.001 | Cramér's V = 0.417 | ✅ Significant |
+| 5 | Is gender linked to discount use? | Chi-square | < 0.001 | Cramér's V = 0.595 | ✅ Significant |
+| 6 | Is age correlated with purchase amount? | Pearson correlation | 0.515 | r = -0.010 | ❌ Not significant |
+
+Each result was checked with a second test (Mann-Whitney U, Kruskal-Wallis, Spearman) and gave the same conclusion.
+
+### Detailed Findings
+
+**Test 1: Subscription and spend**
+- Subscribers (1,053) average **$59.49**; non-subscribers (2,847) average **$59.87**.
+- Difference: **-$0.37** (95% range: -$2.04 to +$1.29). The range includes zero.
+- **Conclusion:** no evidence that subscribers spend more. The subscription does not raise spend per purchase.
+
+**Test 2: Discounts and spend**
+- Discounted orders (1,677) average **$59.28**; full-price orders (2,223) average **$60.13**.
+- Difference: **-$0.85** (95% range: -$2.35 to +$0.65). The range includes zero.
+- **Conclusion:** discounts do not raise the purchase amount. The slightly lower average for discounted orders is within normal random variation.
+
+**Test 3: Category and spend**
+- ANOVA p = 0.225 and Kruskal-Wallis p = 0.220.
+- Eta² = 0.0011, so category explains only **about 0.1%** of the differences in spend.
+- **Conclusion:** customers spend about the same in Clothing, Accessories, Footwear and Outerwear. Categories differ in how often they are bought, not in how much each purchase is worth.
+
+**Test 4 and Test 5: Gender, subscription and discounts**
+
+| Gender | Customers | Subscribed | Received a discount |
+|---|---|---|---|
+| Female | 1,248 | **0 (0%)** | **0 (0%)** |
+| Male | 2,652 | 1,053 (39.7%) | 1,677 (63.2%) |
+
+- Both tests are highly significant (p < 0.001), with a strong association (Cramér's V = 0.42 for subscription, 0.60 for discounts).
+- **All subscribers and all discounted orders are male. No female customer has either.**
+- This is a complete split, not a gradual tendency. It is more likely a feature of how the dataset was built (or a business rule) than natural customer behavior, so it should be confirmed with the data source before drawing conclusions.
+- Because of this, the earlier SQL profile of subscribers and discount users reflects male customers only.
+
+**Test 6: Age and spend**
+- Pearson r = **-0.010** (p = 0.515) and Spearman r = **-0.010** (p = 0.514).
+- **Conclusion:** no relationship. Younger and older customers spend the same.
+
+### 🔑 Key Findings
+1. **Spend per purchase is the same everywhere.** Subscription, discount use, category and age all show no significant difference in purchase amount. All the p-values are above 0.2, and all the effect sizes are tiny.
+2. **Discounts and subscriptions don't raise order value.** Neither group spends more, so any benefit would have to come from more frequent buying or loyalty, which this dataset can't show.
+3. **The differences are small, not just undetected.** With about 3,900 customers, the subscription test can rule out a difference larger than roughly $2 (about 3% of average spend), so "no effect" is a meaningful result here.
+4. **The only strong pattern is a data pattern, not a behavior.** Subscriptions and discounts exist only for male customers (0 of 1,248 women). It should be verified with the data source and treated with care in any recommendation.
+5. **Business implication:** since discounts don't lift spend per order and are used on 63% of male orders, they may be giving away margin without raising order value. A test of whether discounts increase order *frequency* would need data over time.
+
+### ⚠️ Limitations
+- "Not significant" means no evidence of a difference was found, not proof the groups are identical.
+- The tests compare spend per purchase only. They can't measure repeat buying, customer lifetime value or retention.
+- The near-uniform distributions and the complete gender split suggest the data is synthetic, so these results demonstrate the method more than real-world behavior.
+
+## 🚀 Next Steps
+- [ ] Visualization and final insights
